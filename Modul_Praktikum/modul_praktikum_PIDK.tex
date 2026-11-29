@@ -207,7 +207,7 @@ Untuk setiap praktikum, mahasiswa disarankan bekerja dengan urutan berikut.
 \midrule
 8 & Regresi linier dan least squares & regresi sederhana, Pandas, train/test, matriks desain, persamaan normal, residual, MSE \\
 9 & K-Nearest Neighbors & ruang fitur, jarak Euclidean, voting, kompleksitas, min-max normalization, confusion matrix, F1-score \\
-10 & k-Means dan sumber data & jarak Euclidean, assignment, centroid, Python/sklearn, Kaggle, NASA POWER API, cleaning, clustering, evaluasi \\
+10 & Akuisisi data dan analisis klaster & jarak Euclidean, centroid, Iris, NASA POWER, Kaggle, pembersihan, k-Means, visualisasi \\
 \bottomrule
 \end{longtable}
 
@@ -2672,476 +2672,287 @@ Gunakan 10 data dua kelas pada bagian contoh dan objek baru $x^*=(4.2,3.2)$.
 \end{latihanbox}
 
 
-\chapter[Praktikum 10: k-Means dan Sumber Data]{Praktikum 10: k-Means\\dan Sumber Data Terbuka}
+\chapter[Praktikum 10: Akuisisi Data dan Analisis Klaster]{Praktikum 10: Akuisisi Data\\dan Analisis Klaster}
 \begin{tujuanbox}
-Mahasiswa mampu (1) menjelaskan alur kerja sains data dari perumusan masalah sampai interpretasi,
-(2) memuat data dari berkas lokal, dataset Python, Kaggle, dan API publik,
-(3) membersihkan dan menormalisasi data, serta
-(4) mengimplementasikan \textit{k-Means} secara manual menggunakan fungsi jarak, \textit{assignment}, pembaruan centroid, dan fungsi objektif.
+Mahasiswa mampu memperoleh dataset dari berkas atau sumber terbuka, memeriksa dan menyiapkan fitur numerik, menerapkan metode \textit{k-Means}, serta menyajikan dan menjelaskan hasil pengelompokan melalui tabel dan grafik. Mahasiswa juga menggunakan kembali konsep fungsi, jarak Euclidean, perulangan, dan pembaruan centroid dari praktikum sebelumnya.
 \end{tujuanbox}
 
-\section{Mengapa alur kerja data diperlukan?}
-\textit{Data science} tidak dimulai dari memanggil algoritma. Masalah praktis harus diterjemahkan menjadi pertanyaan yang dapat dijawab oleh data, kemudian dibuktikan melalui proses komputasi yang dapat ditelusuri. Contoh: ``Apakah terdapat kelompok hari dengan karakter suhu dan hujan berbeda?'' Pertanyaan ini tidak mengasumsikan bahwa label kelompok telah tersedia.
+\section{Pendahuluan: Sumber Data dan Alur Kerja Sains Data}
+Persoalan kesehatan, pendidikan, pertanian, energi, transportasi, dan lingkungan dapat dipelajari menggunakan data. Pemerintah, lembaga riset, dan organisasi internasional menyediakan banyak data terbuka. Contohnya \textit{NASA POWER} untuk unsur meteorologi dan energi surya, BPS untuk statistik Indonesia, \textit{World Bank Open Data} untuk indikator pembangunan, dan USGS untuk catatan gempa. Data terbuka tidak otomatis bebas dari kesalahan atau cocok untuk semua pertanyaan; sumber, cakupan, satuan, dan keterbatasannya tetap harus diperiksa.
 
-\begin{enumerate}
-  \item \textbf{Rumusan masalah}: objek yang diamati, pertanyaan, dan manfaat informasi.
-  \item \textbf{Akuisisi data}: asal, periode, lokasi, satuan, izin, dan format.
-  \item \textbf{Audit dan pembersihan}: nama kolom, tipe numerik, \textit{missing values}, duplikasi, dan rentang wajar.
-  \item \textbf{Representasi fitur}: pilih atribut yang relevan; periksa perbedaan satuan/skala.
-  \item \textbf{Metode}: hitung jarak, inisialisasi centroid, penetapan cluster, pembaruan centroid, dan iterasi.
-  \item \textbf{Evaluasi}: periksa nilai objektif $J$, komposisi cluster, sensitivitas inisialisasi, dan batas kesimpulan.
-  \item \textbf{Komunikasi}: simpan dataset bersih, kode, keluaran, dokumentasi dan sumber data untuk reproduksibilitas.
-\end{enumerate}
-
-\section{Berkas milik sendiri dan data yang diakses}
-Data mungkin sudah disimpan dalam \textbf{Excel} (\kode{.xlsx}), \textbf{CSV}, atau basis data lokal. Pada Python, berkas tabular dapat dibaca menjadi \kode{pandas.DataFrame} melalui \kode{pd.read_excel} dan \kode{pd.read_csv}. Sumber lain dapat tersedia melalui dataset bawaan paket Python, halaman unduh repositori, atau \textit{Application Programming Interface} (API) yang memberikan respons JSON/CSV.
-
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{@{}p{0.20\textwidth}p{0.27\textwidth}X@{}}
-\toprule
-\textbf{Asal data} & \textbf{Cara masuk ke Python} & \textbf{Contoh pada praktikum} \\
-\midrule
-Berkas lokal & \kode{pd.read_csv} / \kode{pd.read_excel} & Data pengamatan yang sudah dimiliki/diunduh \\
-Paket Python & Fungsi \kode{sklearn.datasets} & Dataset bunga Iris; label spesies tidak dipakai untuk \textit{clustering} \\
-Kaggle & Unduh CSV, lalu baca dengan Pandas & \textit{Mall Customers}; unduhan dapat memerlukan akun Kaggle \\
-API publik tanpa login & \kode{requests.get} dan parsing JSON & NASA POWER: data meteorologi harian pada suatu lokasi \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\begin{catatanbox}
-Sumber data bukan berarti data langsung benar. Dokumentasikan \textbf{provenance} (pemilik dan URL), waktu/versi pengambilan, satuan, variabel, keterbatasan, lisensi, dan aturan privasi. Data hasil unduhan harus disimpan sebagai \textit{snapshot} CSV agar orang lain dapat mengulang analisis. Contoh yang dipakai di sini bertujuan pedagogis, bukan untuk menyimpulkan hubungan sebab-akibat.
-\end{catatanbox}
-
-\section{Data terbuka untuk masalah dunia nyata}
-Banyak persoalan kebijakan dan riset dapat dimulai dari data terbuka. Contohnya \textbf{NASA POWER} untuk meteorologi dan energi surya; \textbf{USGS Earthquake Catalog} untuk kejadian gempa; \textbf{World Bank Open Data} untuk indikator pembangunan; \textbf{BPS/Satu Data Indonesia} untuk statistik sosial-ekonomi; serta \textbf{OpenStreetMap} untuk informasi geografis. Kualitas, resolusi, periode, lisensi, dan cakupan masing-masing berbeda; jangan menggabungkan sumber yang tidak sebanding tanpa audit.
-
-Tidak semua data berupa tabel. Data \textbf{gambar}, misalnya citra tanaman atau foto sampah, dapat diubah menjadi vektor fitur numerik melalui representasi piksel atau \textit{feature embeddings} dari model visi \textit{pretrained}. Vektor tersebut dapat dikelompokkan dengan k-Means. Namun prapemrosesan gambar, bobot model, kebutuhan komputasi, dan interpretasi cluster memerlukan pembelajaran tambahan; praktikum ini difokuskan pada data tabular.
-
-\section{Tinjauan algoritma: dari fungsi jarak ke k-Means}
-Pada Praktikum 9, fungsi \kode{euclidean_distance(x,z)} dipakai untuk mencari tetangga terdekat dalam KNN. Di sini fungsi \textbf{yang sama} dipakai untuk menghitung jarak setiap data $x_i\in\mathbb R^d$ ke centroid $\mu_j$:
-\[
-d(x_i,\mu_j)=\sqrt{\sum_{r=1}^{d}(x_{ir}-\mu_{jr})^2}.
-\]
-\textit{Assignment} berarti \textbf{menetapkan keanggotaan cluster}: data masuk ke centroid yang jaraknya paling kecil; belum ada perubahan centroid pada langkah ini.
-\[
-c_i=\operatorname*{arg\,min}_{1\le j\le k}\;d(x_i,\mu_j).
-\]
-\textit{Update} berarti \textbf{mengganti centroid dengan rata-rata anggota}:
-\[
-\mu_j=\frac{1}{|C_j|}\sum_{i\in C_j}x_i,\qquad
-J=\sum_{j=1}^{k}\sum_{i\in C_j}\|x_i-\mu_j\|_2^2.
-\]
-\textit{Inisialisasi centroid} $\ne$ \textit{cluster awal}. Cluster awal baru terbentuk setelah assignment pertama. Algoritma yang dipraktikkan adalah skema \textbf{Lloyd}: inisialisasi, assignment, update, ulangi sampai stabil/mencapai maksimum $m$ iterasi. Strategi \textit{k-means++} hanyalah salah satu alternatif pemilihan centroid awal.
-
-\section{Contoh hitungan tangan: empat titik, dua cluster}
-Misalkan $A=(1,1)$, $B=(1,2)$, $C=(4,4)$, dan $D=(5,4)$, dengan dua centroid awal $\mu_1^{(0)}=(1,1)$ dan $\mu_2^{(0)}=(5,4)$. Hitung jarak semua titik ke \textbf{kedua} centroid.
-
-\begin{center}
-\small
-\begin{tabular}{@{}lrrc@{}}
-\toprule
-Titik & $d(x,\mu_1^{(0)})$ & $d(x,\mu_2^{(0)})$ & Cluster awal \\
-\midrule
-$A=(1,1)$ & $0$ & $5$ & $C_1$ \\
-$B=(1,2)$ & $1$ & $\sqrt{20}$ & $C_1$ \\
-$C=(4,4)$ & $\sqrt{18}$ & $1$ & $C_2$ \\
-$D=(5,4)$ & $5$ & $0$ & $C_2$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Setelah \textit{assignment}, $C_1=\{A,B\}$ dan $C_2=\{C,D\}$. Setelah \textit{update}:
-\[
-\mu_1^{(1)}=(1,1.5),\qquad \mu_2^{(1)}=(4.5,4),
-\qquad J=0.25+0.25+0.25+0.25=1.
-\]
-Perhitungan ini harus dikerjakan di kertas dahulu; kode berikut dipakai untuk mengecek hasil, bukan menggantikannya.
-
-\section{Kode A: fungsi manual dari Praktikum 9 dan iterasi Lloyd}
-Salin seluruh kode A--C secara \textbf{berurutan} menjadi satu file \kode{praktikum10_kmeans_pipeline.py}. Kode A tidak menggunakan \kode{sklearn.cluster.KMeans}; yang diambil dari scikit-learn nantinya hanya \textbf{dataset}. Perhatikan fungsi \kode{euclidean_distance}, \kode{assignment}, \kode{update_centroids}, \kode{hitung_J}, dan \kode{kmeans_manual}.
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
-"""Praktikum 10 PIDK: sumber data -> pembersihan -> k-Means MANUAL.
-
-Kebutuhan: pip install numpy pandas matplotlib scikit-learn requests openpyxl
-Contoh:
-    python praktikum10_kmeans_pipeline.py --sumber sklearn
-    python praktikum10_kmeans_pipeline.py --sumber kaggle --file data/Mall_Customers.csv
-    python praktikum10_kmeans_pipeline.py --sumber nasa
-    python praktikum10_kmeans_pipeline.py --sumber nasa --offline
-    python praktikum10_kmeans_pipeline.py --sumber lokal --file data/cuaca.xlsx --fitur suhu,hujan
-"""
-
-import argparse
-from pathlib import Path
-import numpy as np
+Data juga dapat berasal dari \textbf{berkas yang sudah kita miliki}, misalnya \kode{.csv} dan \kode{.xlsx}, bukan selalu dari internet. Dengan Pandas, keduanya dapat dibaca secara sederhana:
+\begin{lstlisting}
 import pandas as pd
-import matplotlib
-matplotlib.use("Agg")  # simpan gambar tanpa harus membuka jendela grafik
+
+data_csv = pd.read_csv("data_saya.csv")
+data_excel = pd.read_excel("data_saya.xlsx")
+\end{lstlisting}
+Kode ini merupakan contoh pembacaan berkas; kedua berkas harus ada terlebih dahulu di folder kerja. Dalam praktikum ini digunakan tiga jenis sumber yang \textbf{dipelajari secara terpisah}: dataset Iris, NASA POWER, dan data Kaggle (tugas mandiri).
+
+\begin{idebox}{Urutan kerja yang digunakan}
+\textbf{Pertanyaan masalah} $\rightarrow$ \textbf{memperoleh data} $\rightarrow$ \textbf{memeriksa dan membersihkan data} $\rightarrow$ \textbf{memilih fitur} $\rightarrow$ \textbf{pengelompokan} $\rightarrow$ \textbf{grafik dan interpretasi}. 
+\end{idebox}
+
+Tidak semua data berupa angka dalam tabel. Data gambar, misalnya citra tanaman atau foto sampah, juga dapat diolah. Model pengolah gambar yang telah dilatih sebelumnya (\textit{pretrained model}) dapat mengubah gambar menjadi vektor fitur; vektor ini kemudian dapat dianalisis atau dikelompokkan. Pembahasan gambar hanya sebagai wawasan; praktikum kali ini berfokus pada data tabular.
+
+\section{Prinsip Metode k-Means}
+Misalkan kita mempunyai $n$ titik $x_i\in\mathbb{R}^d$ yang akan dibagi menjadi $k$ kelompok. Setiap kelompok memiliki pusat (\textit{centroid}) $\mu_j$. Algoritma \textit{k-Means} melakukan dua langkah yang berulang:
+\begin{enumerate}
+  \item \textbf{Penetapan kelompok}: pilih centroid dengan jarak Euclidean terkecil untuk setiap titik.
+  \item \textbf{Pembaruan centroid}: hitung rata-rata setiap komponen fitur pada anggota kelompok yang sama.
+\end{enumerate}
+Fungsi jarak yang dipakai sama dengan materi Praktikum 7 dan 9,
+\[
+d(x,\mu)=\sqrt{\sum_{r=1}^{d}(x_r-\mu_r)^2}.
+\]
+Untuk menilai kekompakan kelompok, gunakan jumlah kuadrat jarak setiap data terhadap centroid kelompoknya:
+\[
+J=\sum_{i=1}^{n}\left\|x_i-\mu_{c_i}\right\|_2^2,
+\]
+dengan $c_i$ indeks kelompok titik ke-$i$. Nilai $J$ yang lebih kecil menunjukkan kelompok lebih kompak \emph{untuk data dan skala fitur yang sama}; nilai tersebut tidak langsung menjamin jumlah kelompok yang dipilih paling tepat.
+
+\subsection{Perhitungan manual pada empat titik}
+Gunakan empat titik $x_1=(1,1)$, $x_2=(1,2)$, $x_3=(5,5)$, dan $x_4=(6,5)$ dengan centroid awal $\mu_1=(1,1)$ dan $\mu_2=(5,5)$. Hitung jarak setiap titik ke dua centroid. Setelah penetapan kelompok pertama, diperoleh kelompok $\{x_1,x_2\}$ dan $\{x_3,x_4\}$. Centroid yang diperbarui adalah
+\[
+\mu_1=(1,1.5),\qquad \mu_2=(5.5,5),
+\]
+dan fungsi objektif sesudah pembaruan ialah $J=1$. Periksa angka tersebut menggunakan fungsi Python di bawah ini.
+
+\subsection{Menggunakan kembali fungsi jarak dan fungsi pembaruan}
+Kita menuliskan kembali fungsi jarak dari Praktikum 9. Alih-alih langsung memanggil pustaka \textit{clustering}, fungsi berikut memperlihatkan apa yang dikerjakan algoritma.
+\begin{lstlisting}
+def jarak(p, q):
+    total = 0.0
+    for i in range(len(p)):
+        total += (p[i] - q[i])**2
+    return total**0.5
+
+
+def pilih_cluster(titik, centroid):
+    semua_jarak = [jarak(titik, c) for c in centroid]
+    return semua_jarak.index(min(semua_jarak))
+
+
+def perbarui_centroid(data, label, k):
+    centroid_baru = []
+    for j in range(k):
+        anggota = [data[i] for i in range(len(data))
+                   if label[i] == j]
+        if not anggota:
+            raise ValueError("Ada kelompok tanpa anggota")
+        pusat = []
+        for kolom in range(len(data[0])):
+            rata = sum(t[kolom] for t in anggota) / len(anggota)
+            pusat.append(rata)
+        centroid_baru.append(pusat)
+    return centroid_baru
+\end{lstlisting}
+
+Jalankan pada empat titik untuk menelusuri satu iterasi:
+\begin{lstlisting}
+data = [[1, 1], [1, 2], [5, 5], [6, 5]]
+centroid = [[1, 1], [5, 5]]
+
+label = [pilih_cluster(t, centroid) for t in data]
+centroid = perbarui_centroid(data, label, k=2)
+J = sum(jarak(data[i], centroid[label[i]])**2
+        for i in range(len(data)))
+
+print("Keanggotaan :", label)
+print("Centroid    :", centroid)
+print("Nilai J     :", J)
+\end{lstlisting}
+
+Untuk data yang lebih besar, iterasi diulang sampai label/centroid stabil atau batas iterasi tercapai. Kode manual membantu memahami proses; pada latihan dataset nyata kita menggunakan \kode{sklearn.cluster.KMeans} agar fokus waktu laboratorium berada pada membaca, menyiapkan, memvisualisasikan, dan menafsirkan data. Fungsi buatan sendiri di atas tetap dapat digunakan untuk memeriksa contoh kecil.
+
+\section{Praktikum Laboratorium: Pengelompokan Data Iris}
+Dataset \textit{Iris} memuat ukuran kelopak dan mahkota bunga. Masing-masing observasi memiliki empat fitur numerik. Nama spesies tersedia, tetapi \textit{k-Means} bekerja \textbf{tanpa menggunakan label spesies} pada saat membentuk kelompok.
+
+\subsection{Mengunduh dan membaca dataset}
+Unduh berkas \kode{iris.csv} melalui \href{https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv}{tautan unduh data Iris} menggunakan peramban, lalu simpan di folder notebook praktikum. Setelah itu jalankan:
+\begin{lstlisting}
+import pandas as pd
+
+iris = pd.read_csv("iris.csv")
+print(iris.head())
+print("Ukuran data:", iris.shape)
+print("Nilai hilang:\n", iris.isna().sum())
+print("Kolom:", iris.columns.tolist())
+\end{lstlisting}
+Dataset Iris juga tersedia di Python melalui \kode{sklearn.datasets.load_iris}. Jika tidak tersedia internet di laboratorium, dosen dapat memberikan salinan CSV; setelah CSV tersimpan, kode praktikum selanjutnya tetap sama.
+
+\subsection{Memilih fitur dan membentuk klaster}
+Gunakan dua fitur agar hasil mudah digambar: panjang dan lebar sepal. Hanya baris dengan nilai numerik yang lengkap pada kedua fitur tersebut yang dipakai. Pengamatan yang identik \emph{tidak otomatis dihapus}, karena kesamaan pengukuran belum berarti data salah.
+\begin{lstlisting}
+from sklearn.cluster import KMeans
+
+fitur = ["sepal_length", "sepal_width"]
+kerja = iris.dropna(subset=fitur).copy()
+X = kerja[fitur].to_numpy()
+
+model = KMeans(n_clusters=3, random_state=7, n_init=10)
+kerja["cluster"] = model.fit_predict(X)
+
+print("Jumlah setiap cluster:\n",
+      kerja["cluster"].value_counts().sort_index())
+print("Centroid:\n", model.cluster_centers_)
+print("Jumlah kuadrat jarak (inertia):", model.inertia_)
+kerja.to_csv("iris_hasil_cluster.csv", index=False)
+\end{lstlisting}
+
+\subsection{Menyajikan klaster dan centroid}
+\begin{lstlisting}
 import matplotlib.pyplot as plt
 
-# BAGIAN A: JARAK, ASSIGNMENT, UPDATE, OBJEKTIF, DAN LLOYD
-
-def euclidean_distance(x, z):
-    """Fungsi jarak Euclidean dari Praktikum 9 (dipakai ulang)."""
-    x = np.asarray(x, dtype=float)
-    z = np.asarray(z, dtype=float)
-    return float(np.sqrt(np.sum((x - z) ** 2)))
-
-
-def assignment(X, centroids):
-    """Berikan indeks centroid terdekat untuk tiap baris X."""
-    labels = []
-    for x in X:
-        jarak = [euclidean_distance(x, c) for c in centroids]
-        labels.append(int(np.argmin(jarak)))
-    return np.array(labels, dtype=int)
-
-
-def update_centroids(X, labels, centroids_lama):
-    """Rata-rata tiap cluster; cluster kosong memakai centroid sebelumnya."""
-    hasil = centroids_lama.copy()
-    for j in range(len(centroids_lama)):
-        anggota = X[labels == j]
-        if len(anggota) == 0:
-            continue  # hindari rata-rata dari himpunan kosong
-        jumlah = np.zeros(X.shape[1], dtype=float)
-        for x in anggota:
-            jumlah += x
-        hasil[j] = jumlah / len(anggota)
-    return hasil
-
-
-def hitung_J(X, labels, centroids):
-    """Sum of squared distances / within-cluster sum of squares."""
-    total = 0.0
-    for i, x in enumerate(X):
-        c = centroids[labels[i]]
-        total += float(np.sum((x - c) ** 2))
-    return total
-
-
-def kmeans_manual(X, k=3, m=100, seed=7, tol=1e-8):
-    """Lloyd k-Means; tidak memanggil sklearn.cluster.KMeans."""
-    X = np.asarray(X, dtype=float)
-    if X.ndim != 2 or len(X) == 0 or not np.isfinite(X).all():
-        raise ValueError("X harus matriks numerik 2D tanpa NaN/inf")
-    unik = np.unique(X, axis=0)
-    if not (1 <= k <= len(unik)):
-        raise ValueError("k harus 1 s.d. jumlah titik berbeda")
-    if m < 1:
-        raise ValueError("m harus positif")
-
-    rng = np.random.default_rng(seed)
-    centroids = unik[rng.choice(len(unik), k, replace=False)].copy()
-    print("Centroid awal (fitur terskala):\n", centroids)
-    labels_lama = None
-    riwayat = []
-    for it in range(1, m + 1):
-        labels = assignment(X, centroids)
-        baru = update_centroids(X, labels, centroids)
-        j_iter = hitung_J(X, labels, baru)
-        pergeseran = max(euclidean_distance(a, b)
-                         for a, b in zip(centroids, baru))
-        riwayat.append({"iterasi": it, "J": j_iter,
-                        "pergeseran_centroid": pergeseran})
-        stabil = labels_lama is not None and np.array_equal(labels, labels_lama)
-        centroids = baru
-        print(f"Iterasi {it:02d}: J={j_iter:.6f}, "
-              f"pergeseran={pergeseran:.6f}")
-        if stabil or pergeseran <= tol:
-            break
-        labels_lama = labels.copy()
-
-    # Selaraskan keanggotaan dengan centroid final untuk output.
-    labels = assignment(X, centroids)
-    centroids = update_centroids(X, labels, centroids)
-    J_final = hitung_J(X, labels, centroids)
-    return labels, centroids, pd.DataFrame(riwayat), J_final
-
-
-def uji_manual_empat_titik():
-    X = np.array([[1., 1.], [1., 2.], [4., 4.], [5., 4.]])
-    C0 = np.array([[1., 1.], [5., 4.]])
-    label = assignment(X, C0)
-    C1 = update_centroids(X, label, C0)
-    J = hitung_J(X, label, C1)
-    assert np.array_equal(label, [0, 0, 1, 1])
-    assert np.allclose(C1, [[1., 1.5], [4.5, 4.]])
-    assert np.isclose(J, 1.0)
-    assert np.isclose(euclidean_distance([0, 0], [3, 4]), 5.0)
-    print("Uji 4 titik: PASS, J =", J)
+plt.figure(figsize=(7, 5))
+plt.scatter(kerja["sepal_length"], kerja["sepal_width"],
+            c=kerja["cluster"], cmap="viridis", alpha=0.7)
+plt.scatter(model.cluster_centers_[:, 0],
+            model.cluster_centers_[:, 1],
+            marker="X", c="red", s=140, label="Centroid")
+plt.xlabel("Panjang sepal (cm)")
+plt.ylabel("Lebar sepal (cm)")
+plt.title("Pengelompokan data Iris dengan k-Means")
+plt.legend()
+plt.tight_layout()
+plt.show()
 \end{lstlisting}
 
-\begin{idebox}{Apa yang harus diamati?}
-\kode{assignment} mengukur jarak titik ke \textit{semua} centroid, memilih indeks minimum, lalu mengembalikan label $0,\dots,k-1$. \kode{update_centroids} menghitung rata-rata anggota secara eksplisit. \kode{hitung_J} menjumlahkan \textbf{jarak kuadrat}, bukan jarak biasa. Untuk cluster kosong, contoh ini mempertahankan centroid lama; pendekatan lain memerlukan strategi \textit{reinitialization} yang dinyatakan jelas.
+\begin{latihanbox}{Latihan Laboratorium: Iris}
+\begin{enumerate}
+  \item Ubah jumlah klaster menjadi $k=2$ dan $k=4$. Untuk setiap $k$, laporkan \textbf{jumlah anggota}, \textbf{koordinat centroid}, dan \textbf{nilai inertia} pada data dan fitur yang sama. Jelaskan mengapa inertia umumnya turun ketika $k$ bertambah.
+  \item Ulangi pengelompokan memakai pasangan fitur \kode{petal_length} dan \kode{petal_width}. Buat \textbf{scatter plot berwarna menurut cluster} dan tampilkan centroid; beri judul, label sumbu, dan satuan.
+  \item Bandingkan bentuk klaster dari fitur sepal dan petal. Sebutkan satu hal yang dapat dan satu hal yang tidak dapat disimpulkan dari grafik. Jangan menyamakan nomor klaster dengan nama spesies.
+  \item Simpan dataset hasil pengelompokan dan dua grafik yang dibuat sendiri.
+\end{enumerate}
+\end{latihanbox}
+
+\section{Praktikum Laboratorium: Data Meteorologi NASA POWER}
+\textit{NASA POWER} menyediakan data meteorologi dan radiasi surya dalam bentuk yang dapat diakses secara daring. Contoh ini menggunakan data \textbf{harian tahun 2025} untuk suatu titik koordinat di wilayah Bandar Lampung: suhu udara rata-rata sekitar 2 meter (\kode{T2M}, $^\circ$C) dan presipitasi terkoreksi (\kode{PRECTOTCORR}, mm/hari). Data NASA POWER merupakan data berbasis grid/produk data NASA, \textbf{bukan pengukuran langsung sebuah stasiun cuaca di lokasi tersebut}. API publik pada contoh ini tidak memerlukan akun atau token.
+
+\subsection{Mengakses data dan menyimpannya sebagai CSV}
+Jalankan kode berikut satu kali dengan sambungan internet. Respons API berbentuk JSON; nilai tiap parameter diubah menjadi tabel melalui Pandas.
+\begin{lstlisting}
+import requests
+import pandas as pd
+
+url = "https://power.larc.nasa.gov/api/temporal/daily/point"
+parameter = {
+    "parameters": "T2M,PRECTOTCORR",
+    "community": "AG",
+    "longitude": 105.26,
+    "latitude": -5.43,
+    "start": "20250101",
+    "end": "20251231",
+    "format": "JSON"
+}
+
+respons = requests.get(url, params=parameter, timeout=60)
+respons.raise_for_status()
+isi = respons.json()["properties"]["parameter"]
+cuaca = pd.DataFrame(isi)
+cuaca.index.name = "tanggal"
+cuaca = cuaca.reset_index()
+cuaca["tanggal"] = pd.to_datetime(cuaca["tanggal"],
+                                   format="%Y%m%d")
+cuaca = cuaca.replace(-999, float("nan"))
+cuaca = cuaca.dropna(subset=["T2M", "PRECTOTCORR"])
+cuaca.to_csv("nasa_power_2025.csv", index=False)
+print(cuaca.head())
+\end{lstlisting}
+
+Setelah berkas tersimpan, praktikum dapat dilanjutkan tanpa permintaan API berulang. Untuk membuka ulang, gunakan:
+\begin{lstlisting}
+cuaca = pd.read_csv("nasa_power_2025.csv",
+                    parse_dates=["tanggal"])
+\end{lstlisting}
+
+\subsection{Menyajikan perubahan suhu harian}
+Plot pertama memperlihatkan \textbf{suhu udara harian terhadap waktu}. Perhatikan bahwa grafik deret waktu dipakai untuk memahami perubahan variabel, \emph{bukan} otomatis menunjukkan kelompok hasil \textit{k-Means}.
+\begin{lstlisting}
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(9, 4))
+plt.plot(cuaca["tanggal"], cuaca["T2M"],
+         color="navy", linewidth=1)
+plt.xlabel("Tanggal")
+plt.ylabel("Suhu rata-rata (derajat C)")
+plt.title("Suhu harian dari NASA POWER, tahun 2025")
+plt.tight_layout()
+plt.show()
+\end{lstlisting}
+
+\subsection{Pengelompokan hari berdasarkan dua parameter}
+Sebagai pengembangan singkat, hari dapat dikelompokkan berdasarkan suhu dan curah hujan. Karena satuan dan rentang berbeda, lakukan penskalaan sebelum \textit{k-Means}. Grafik klaster tetap memakai satuan asli supaya dapat diinterpretasikan.
+\begin{lstlisting}
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
+
+fitur = ["T2M", "PRECTOTCORR"]
+X = StandardScaler().fit_transform(cuaca[fitur])
+model = KMeans(n_clusters=3, random_state=7, n_init=10)
+cuaca["cluster"] = model.fit_predict(X)
+
+plt.figure(figsize=(7, 5))
+plt.scatter(cuaca["T2M"], cuaca["PRECTOTCORR"],
+            c=cuaca["cluster"], cmap="viridis", alpha=0.7)
+plt.xlabel("Suhu (derajat C)")
+plt.ylabel("Presipitasi (mm/hari)")
+plt.title("Kelompok hari berdasarkan suhu dan hujan")
+plt.tight_layout()
+plt.show()
+\end{lstlisting}
+
+\begin{latihanbox}{Latihan Laboratorium: NASA POWER}
+\begin{enumerate}
+  \item Buat \textbf{diagram batang total curah hujan setiap bulan} dari data harian. Perhatikan bahwa untuk presipitasi, agregasi yang diminta adalah \textit{jumlah}, bukan rata-rata.
+  \item Buat \textbf{grafik garis rata-rata suhu setiap bulan}. Gunakan satuan $^\circ$C dan urutkan Januari sampai Desember.
+  \item Buat grafik \textbf{jumlah hari pada setiap klaster} dan tabel rata-rata suhu serta curah hujan per klaster. Berikan deskripsi yang didukung angka, misalnya kelompok hari yang relatif lebih basah atau lebih hangat.
+  \item Jelaskan mengapa data yang berasal dari satu titik NASA POWER tidak dapat langsung dipakai untuk menyimpulkan keadaan semua wilayah Provinsi Lampung.
+\end{enumerate}
+\end{latihanbox}
+
+\section{Tugas Mandiri: Pengelompokan Dataset dari Kaggle}
+Mahasiswa mencari dan mengunduh sendiri dataset tabular dari \url{https://www.kaggle.com/}. Salah satu contoh adalah \emph{Mall Customer Segmentation Data} pada \href{https://www.kaggle.com/datasets/vjchoudhary7/customer-segmentation-tutorial-in-python}{halaman dataset Kaggle}. Pengunduhan dari Kaggle melalui situs mungkin memerlukan akun; \textbf{tidak perlu memasang Kaggle API, membuat token, atau menggunakan perintah terminal}. Unduh berkas \kode{Mall_Customers.csv} dari halaman dataset dan letakkan di folder tugas.
+
+Kode awal berikut hanya untuk memeriksa data dan memilih fitur. Pembersihan, pemilihan $k$, pengelompokan, grafik, dan interpretasi merupakan bagian pekerjaan mandiri.
+\begin{lstlisting}
+import pandas as pd
+
+data = pd.read_csv("Mall_Customers.csv")
+print(data.head())
+print(data.info())
+print(data.isna().sum())
+
+fitur = ["Annual Income (k$)", "Spending Score (1-100)"]
+X = data[fitur].dropna()
+print("Banyak data siap dianalisis:", len(X))
+\end{lstlisting}
+
+\begin{latihanbox}{Tugas Mandiri: Kaggle}
+\begin{enumerate}
+  \item Catat judul dataset, URL, pemilik/publikasi, jumlah baris, kolom, satuan variabel, dan keterbatasan data. Jangan menyatakan bahwa data mewakili seluruh pelanggan jika asal sampelnya tidak diketahui.
+  \item Periksa nilai hilang dan duplikasi. Jelaskan tindakan pembersihan yang Anda ambil; jangan menghapus duplikat tanpa alasan.
+  \item Terapkan \textit{k-Means} untuk sedikitnya dua nilai $k$, buat scatter plot dua fitur dan posisi centroid, serta simpan hasil klaster ke CSV.
+  \item Buat tabel rata-rata pendapatan dan skor belanja untuk setiap klaster; berikan interpretasi substantif tanpa menganggap nomor klaster mempunyai makna tetap.
+  \item Tuliskan satu uji tambahan (misalnya mengubah $k$, memilih fitur berbeda, atau menormalkan fitur), lalu laporkan apa yang berubah dan mengapa.
+\end{enumerate}
+\end{latihanbox}
+
+\section{Luaran Praktikum dan Pemeriksaan Pemahaman}
+Setiap peserta menyimpan \textbf{notebook/kode, CSV data yang digunakan, grafik, serta jawaban interpretasi}. Untuk laboratorium, minimal ada hasil Iris dan NASA POWER; Kaggle menjadi tugas mandiri. Dosen dapat meminta mahasiswa menelusuri fungsi \kode{jarak}, menjelaskan centroid dan fungsi objektif $J$, menyebutkan fitur yang dipakai, serta membuktikan grafik berasal dari data yang benar.
+
+\begin{idebox}{Hal yang perlu diingat}
+(1) \textit{Clustering} tidak sama dengan klasifikasi berlabel. (2) Fitur, skala, dan jumlah klaster memengaruhi hasil. (3) Grafik memerlukan judul, sumbu, satuan, dan interpretasi. (4) Data dari API atau situs harus disimpan dan sumbernya dicantumkan. (5) Fungsi dan proses manual dipelajari agar mahasiswa memahami algoritma, bukan sekadar menggunakan fungsi pustaka.
 \end{idebox}
 
-\section{Kode B: akuisisi data dari tiga sumber}
-\textbf{Sumber 1, scikit-learn:} fungsi \kode{load_iris(as_frame=True)} memuat data tabel di dalam paket Python. \textbf{Sumber 2, Kaggle:} mahasiswa mengunduh \kode{Mall_Customers.csv} lalu menyimpannya ke folder \kode{data/}. \textbf{Sumber 3, NASA POWER:} API publik diakses dengan \kode{requests.get}; JSON diubah menjadi \kode{DataFrame} dan disimpan ke CSV \textit{cache}. Opsi keempat adalah berkas CSV/Excel lokal milik mahasiswa.
-
-\begin{catatanbox}
-NASA POWER yang digunakan adalah \textit{daily point API}, dengan contoh koordinat sekitar Bandar Lampung $(-5.45,105.27)$ serta variabel suhu \kode{T2M} dan curah hujan \kode{PRECTOTCORR}. Contoh periode 2024 digunakan agar tanggal tetap; API membutuhkan internet ketika pertama diakses, \textbf{tetapi tidak memerlukan login/API key} pada endpoint publik tersebut. Data mentah disimpan menjadi CSV (nama file memuat lokasi dan periode) untuk pengulangan offline. Gunakan koordinat dan periode yang sama saat memanggil opsi \kode{--offline}. Jika layanan berubah, periksa dokumentasi resmi dan respons JSON sebelum mengubah kode.
-\end{catatanbox}
-
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
-# BAGIAN B: TIGA SUMBER DATA DAN SATU OPSI FILE LOKAL
-
-def muat_sklearn():
-    from sklearn.datasets import load_iris
-    # Gunakan fitur, BUKAN label spesies, sebab k-Means tanpa label.
-    df = load_iris(as_frame=True).data.copy()
-    fitur = ["sepal length (cm)", "petal length (cm)"]
-    return df, fitur
-
-
-def muat_kaggle(file_csv):
-    lokasi = Path(file_csv)
-    if not lokasi.is_file():
-        raise FileNotFoundError(
-            "Unduh Mall_Customers.csv dari "
-            "https://www.kaggle.com/datasets/vjchoudhary7/"
-            "customer-segmentation-tutorial-in-python "
-            "dan simpan ke data/Mall_Customers.csv")
-    df = pd.read_csv(lokasi)
-    fitur = ["Annual Income (k$)", "Spending Score (1-100)"]
-    return df, fitur
-
-
-def muat_nasa(cache_csv, offline=False, latitude=-5.45, longitude=105.27,
-              awal="20240101", akhir="20241231"):
-    """NASA POWER daily point API: contoh lokasi Bandar Lampung."""
-    cache = Path(cache_csv)
-    if offline:
-        if not cache.is_file():
-            raise FileNotFoundError("Cache NASA belum ada; jalankan tanpa --offline")
-        df = pd.read_csv(cache)
-    else:
-        import requests
-        url = "https://power.larc.nasa.gov/api/temporal/daily/point"
-        params = {"parameters": "T2M,PRECTOTCORR,RH2M",
-                  "community": "AG", "latitude": latitude,
-                  "longitude": longitude, "start": awal, "end": akhir,
-                  "format": "JSON"}
-        try:
-            respons = requests.get(url, params=params, timeout=60)
-            respons.raise_for_status()
-            payload = respons.json()
-            parameter = payload["properties"]["parameter"]
-            df = pd.DataFrame(parameter)  # indeks YYYYMMDD -> baris
-            df.index.name = "tanggal"
-            df = df.reset_index()
-        except (requests.RequestException, KeyError, ValueError) as exc:
-            raise RuntimeError("Gagal memuat NASA POWER; periksa internet/parameter") from exc
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(cache, index=False)
-        print("NASA POWER disimpan ke:", cache)
-    return df, ["T2M", "PRECTOTCORR"]
-
-
-def muat_lokal(path, fitur_str):
-    lokasi = Path(path)
-    if not lokasi.is_file():
-        raise FileNotFoundError(f"File lokal tidak ditemukan: {lokasi}")
-    if lokasi.suffix.lower() in {".xlsx", ".xls"}:
-        df = pd.read_excel(lokasi)
-    elif lokasi.suffix.lower() == ".csv":
-        df = pd.read_csv(lokasi)
-    else:
-        raise ValueError("File lokal harus CSV/Excel")
-    fitur = [f.strip() for f in fitur_str.split(",") if f.strip()]
-    if len(fitur) < 2:
-        raise ValueError("Sebutkan minimal dua fitur: --fitur suhu,hujan")
-    return df, fitur
-\end{lstlisting}
-\section{Kode C: audit data, normalisasi, dan keluaran cluster}
-Semua sumber diubah menjadi objek \kode{DataFrame}. Pilih dua fitur numerik yang relevan, konversi tipe, identifikasi nilai hilang/sentinel, dan buang baris yang tidak memenuhi kebutuhan fitur. Duplikasi seluruh baris dibuang; data berulang yang berbeda waktu/identitas tidak otomatis duplikat. Kode sengaja memakai \textbf{min--max scaling}, karena k-Means menggunakan jarak Euclidean.
-\[
-z_{ir}=\frac{x_{ir}-\min_i x_{ir}}{\max_i x_{ir}-\min_i x_{ir}}.
-\]
-Nilai minimum dan maksimum harus dihitung per fitur; fitur konstan tidak dapat diskalakan dengan rumus tersebut. Besarnya $J$ pada data ternormalisasi \textbf{tidak dapat dibandingkan begitu saja} dengan $J$ pada fitur atau dataset berbeda.
-\begin{lstlisting}[basicstyle=\ttfamily\footnotesize]
-# BAGIAN C: PEMBERSIHAN, NORMALISASI, CLUSTERING, DAN OUTPUT
-
-def bersihkan_dan_skala(df, fitur):
-    df = df.copy()
-    for f in fitur:
-        if f not in df.columns:
-            raise KeyError(f"Kolom {f!r} tidak ada. Kolom tersedia: {list(df.columns)}")
-        df[f] = pd.to_numeric(df[f], errors="coerce")
-        df[f] = df[f].replace([-999, -9999], np.nan)  # nilai hilang API
-
-    n_awal = len(df)
-    df = df.dropna(subset=fitur).drop_duplicates().reset_index(drop=True)
-    X = df[fitur].to_numpy(dtype=float)
-    if len(X) < 2:
-        raise ValueError("Data valid terlalu sedikit setelah pembersihan")
-    nilai_min, nilai_max = X.min(axis=0), X.max(axis=0)
-    rentang = nilai_max - nilai_min
-    if np.any(np.isclose(rentang, 0)):
-        raise ValueError("Ada fitur konstan; buang/ganti fitur tersebut")
-    X_skala = (X - nilai_min) / rentang  # min-max per fitur
-    print(f"Data awal: {n_awal}; setelah pembersihan: {len(df)}")
-    print("Fitur:", fitur)
-    return df, X, X_skala, nilai_min, rentang
-
-
-def simpan_gambar(X_asli, labels, centroids_asli, fitur, lokasi):
-    fig, ax = plt.subplots(figsize=(7.2, 5))
-    ax.scatter(X_asli[:, 0], X_asli[:, 1], c=labels, cmap="tab10",
-               s=25, alpha=0.7)
-    ax.scatter(centroids_asli[:, 0], centroids_asli[:, 1],
-               c="black", marker="x", s=120, linewidths=2)
-    ax.set_xlabel(fitur[0]); ax.set_ylabel(fitur[1])
-    ax.set_title("k-Means manual: warna = cluster, x = centroid")
-    fig.tight_layout(); fig.savefig(lokasi, dpi=160); plt.close(fig)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Praktikum 10: k-Means manual")
-    parser.add_argument("--sumber", choices=["sklearn", "kaggle", "nasa", "lokal"],
-                        default="sklearn")
-    parser.add_argument("--file", default="data/Mall_Customers.csv")
-    parser.add_argument("--fitur", default="")
-    parser.add_argument("--k", type=int, default=3)
-    parser.add_argument("--m", type=int, default=100, help="maksimum m iterasi")
-    parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--offline", action="store_true")
-    parser.add_argument("--awal", default="20240101")
-    parser.add_argument("--akhir", default="20241231")
-    parser.add_argument("--lat", type=float, default=-5.45)
-    parser.add_argument("--lon", type=float, default=105.27)
-    args = parser.parse_args()
-
-    uji_manual_empat_titik()
-    if args.sumber == "sklearn":
-        df, fitur = muat_sklearn()
-    elif args.sumber == "kaggle":
-        df, fitur = muat_kaggle(args.file)
-    elif args.sumber == "nasa":
-        cache = (f"data/nasa_{args.lat:+.3f}_{args.lon:+.3f}_"
-                 f"{args.awal}_{args.akhir}.csv")
-        df, fitur = muat_nasa(cache, args.offline, args.lat, args.lon,
-                              args.awal, args.akhir)
-    else:
-        df, fitur = muat_lokal(args.file, args.fitur)
-
-    folder = Path("hasil_p10") / args.sumber
-    folder.mkdir(parents=True, exist_ok=True)
-    df.to_csv(folder / "01_data_mentah.csv", index=False)
-    bersih, X_asli, X, minimum, rentang = bersihkan_dan_skala(df, fitur)
-    bersih.to_csv(folder / "02_data_bersih.csv", index=False)
-    labels, centroid, riwayat, J = kmeans_manual(
-        X, k=args.k, m=args.m, seed=args.seed)
-    bersih["cluster"] = labels
-    bersih.to_csv(folder / "03_hasil_cluster.csv", index=False)
-    riwayat.to_csv(folder / "04_riwayat_iterasi.csv", index=False)
-    centroid_asli = centroid * rentang + minimum
-    pd.DataFrame(centroid_asli, columns=fitur).to_csv(
-        folder / "05_centroid_asli.csv", index=False)
-    simpan_gambar(X_asli, labels, centroid_asli, fitur,
-                  folder / "06_scatter_cluster.png")
-    print("\nJumlah anggota:\n", bersih["cluster"].value_counts().sort_index())
-    print("Centroid (satuan asli):\n", centroid_asli)
-    print(f"J final (ruang min-max) = {J:.6f}")
-    print("Output tersimpan di:", folder)
-
-
-if __name__ == "__main__":
-    main()
-\end{lstlisting}
-
-\section{Menjalankan eksperimen dan membaca keluaran}
-Pasang pustaka yang diperlukan (di Colab biasanya sebagian sudah tersedia):
-\begin{lstlisting}[language=bash,basicstyle=\ttfamily\footnotesize]
-pip install numpy pandas matplotlib scikit-learn requests openpyxl
-\end{lstlisting}
-Setelah menyimpan kode A--C dalam satu file, jalankan beberapa skenario:
-\begin{lstlisting}[language=bash,basicstyle=\ttfamily\footnotesize]
-# 1. Data bawaan scikit-learn, tanpa akses berkas eksternal
-python praktikum10_kmeans_pipeline.py --sumber sklearn --k 3
-
-# 2. CSV dari Kaggle yang telah diunduh ke folder data/
-python praktikum10_kmeans_pipeline.py --sumber kaggle \
-  --file data/Mall_Customers.csv --k 4
-
-# 3. NASA POWER: akses API publik tanpa login, simpan CSV
-python praktikum10_kmeans_pipeline.py --sumber nasa --k 3
-
-# Jika CSV NASA sudah tersimpan, jalankan ulang tanpa internet
-python praktikum10_kmeans_pipeline.py --sumber nasa --offline
-
-# Opsional: data Excel/CSV yang sudah dimiliki
-python praktikum10_kmeans_pipeline.py --sumber lokal \
-  --file data/cuaca.xlsx --fitur suhu,hujan --k 3
-\end{lstlisting}
-
-Untuk tiap sumber, program membuat folder \kode{hasil_p10/<sumber>/} berisi CSV mentah, CSV bersih, CSV hasil label cluster, riwayat iterasi dan $J$, centroid dalam satuan asli, dan grafik dua fitur. \textbf{Jangan} menyebut cluster bernomor $0$ ``terbaik'' atau ``terburuk'': nomor hanya indeks yang dihasilkan algoritma. Interpretasikan centroid berdasarkan ciri data yang benar-benar digunakan.
-
-\subsection{Praktikum terbimbing A: dataset bawaan scikit-learn}
-\begin{enumerate}
-  \item Jalankan contoh \kode{--sumber sklearn}. Tunjukkan bahwa yang digunakan ialah \textbf{fitur numerik}, bukan label spesies.
-  \item Buka \kode{01_data_mentah.csv} dan \kode{02_data_bersih.csv}. Periksa jumlah baris, nama kolom, tipe, dan adanya duplikasi.
-  \item Cocokkan keluaran \kode{uji_manual_empat_titik()} dengan perhitungan tangan pada bagian sebelumnya.
-  \item Bandingkan \kode{--k 2} dan \kode{--k 3}, dengan \textit{seed} sama; catat $J$, centroid, dan interpretasi cluster.
-  \item Jalankan \kode{--seed 19} dan catat apakah hasil berbeda. Jelaskan mengapa inisialisasi memengaruhi hasil.
-\end{enumerate}
-
-\subsection{Praktikum semi-terbimbing B: data Kaggle}
-\begin{enumerate}
-  \item Buka katalog \href{https://www.kaggle.com/datasets/vjchoudhary7/customer-segmentation-tutorial-in-python}{halaman Kaggle: Mall Customer Segmentation}. Unduh data bila akses diizinkan. Simpan sebagai \kode{data/Mall_Customers.csv}.
-  \item Baca dokumentasi kolom. Mengapa \kode{CustomerID} bukan fitur jarak yang baik? Mengapa \kode{Gender} tidak bisa langsung dimasukkan ke rumus jarak Euclidean tanpa representasi yang tepat?
-  \item Gunakan dua fitur: \kode{Annual Income (k$)} dan \kode{Spending Score (1-100)}. Periksa nilai hilang dan keberagaman skala, lalu jalankan \kode{--sumber kaggle}.
-  \item Coba nilai $k$ berbeda dan bahas dampaknya. Berikan \textbf{deskripsi ciri} tiap cluster tanpa mengklaim sebab-akibat atau menentukan strategi pemasaran otomatis.
-\end{enumerate}
-
-\subsection{Praktikum mandiri C: data terbuka NASA POWER}
-Bagian ini dikerjakan \textbf{mandiri}; kode akses API disediakan sebagai titik awal, namun lokasi, pertanyaan, eksperimen, analisis, dan kesimpulan ditentukan mahasiswa.
-\begin{enumerate}
-  \item Pilih \textbf{satu lokasi} di Indonesia dan tentukan koordinatnya dari sumber yang dapat dirujuk. Rumuskan pertanyaan yang masuk akal, misalnya pengelompokan hari menurut karakter suhu dan hujan.
-  \item Jalankan API dengan \kode{--lat}, \kode{--lon}, \kode{--awal}, dan \kode{--akhir}. Simpan respons sebagai CSV. Tuliskan URL endpoint, periode, lokasi, definisi fitur, dan satuan.
-  \item Periksa apakah ada nilai kosong atau \kode{-999}. Jelaskan keputusan pembersihan dan tampilkan ukuran dataset sebelum-sesudah.
-  \item Jalankan k-Means untuk \textbf{minimal dua nilai $k$} dan \textbf{dua seed}, lalu bandingkan centroid, jumlah anggota, dan $J$ secara \textbf{dalam dataset/skala yang sama}.
-  \item Pilih satu hasil yang layak dijelaskan; uraikan perbedaan ciri cluster dan keterbatasannya. Apakah cluster boleh disebut ``musim''? Jelaskan bukti tambahan yang dibutuhkan.
-  \item Buat tabel hasil, dua grafik, dan ringkasan interpretasi maksimal satu halaman. Sertakan kode dan file CSV agar dapat dijalankan ulang.
-\end{enumerate}
-
-\begin{idebox}{Pengujian dan \textit{code defense}}
-\begin{enumerate}
-  \item Mengapa hasil \kode{euclidean_distance([0,0],[3,4])} harus $5$?
-  \item Pada saat \textit{assignment}, apa yang berubah dan apa yang belum berubah?
-  \item Apa konsekuensi jika satu fitur memiliki rentang $1000$ dan fitur lain $1$ tanpa normalisasi?
-  \item Mengapa centroid ditentukan dengan rata-rata, sedangkan label dipilih dengan \kode{argmin}?
-  \item Apa yang terjadi jika $k$ melebihi banyak titik unik, atau suatu cluster kosong?
-  \item Mengapa $J$ bergantung pada skala data, $k$, dan inisialisasi?
-  \item Di bagian mana program menggunakan fungsi, loop, percabangan, struktur data, dan pengujian kondisi batas?
-\end{enumerate}
-\end{idebox}
-
-\section{Analisis pekerjaan komputasi}
-Untuk $n$ baris data, $d$ fitur, $k$ centroid, dan $m$ iterasi, satu tahap \textit{assignment} menghitung sekitar $n\times k$ jarak $d$-dimensi, sehingga biayanya $O(nkd)$. Pembaruan centroid membaca anggota/fitur pada orde $O(nd+kd)$ dan perhitungan $J$ berorde $O(nd)$. Maka pendekatan Lloyd dalam contoh ini memiliki biaya utama
-\[
-O(mnkd).
-\]
-\textbf{Klarifikasi:} $m$ adalah banyak iterasi yang benar-benar dijalankan (dibatasi oleh \kode{--m}), bukan jumlah dimensi data. Pengambilan dan pembersihan dataset mempunyai biaya terpisah serta bergantung pada akses jaringan dan format sumber.
-
-\section{Luaran dan penilaian praktikum}
-\begin{enumerate}
-  \item \textbf{Perhitungan manual}: jarak, assignment pertama, centroid baru, dan $J$ untuk empat titik contoh.
-  \item \textbf{Program}: file \kode{praktikum10_kmeans_pipeline.py} yang bisa dijalankan dan fungsi manual dapat dijelaskan.
-  \item \textbf{Tiga sumber data}: bukti pemuatan scikit-learn, Kaggle, dan NASA POWER (bila koneksi dan akses tersedia; ketidaktersediaan akses harus dijelaskan, bukan diganti data sintetis tanpa label).
-  \item \textbf{Dataset bersih}: CSV sumber, CSV hasil pembersihan, riwayat iterasi, centroid, dan grafik.
-  \item \textbf{Analisis mandiri NASA POWER}: pertanyaan, asal data, pilihan fitur, dua nilai $k$, dua seed, interpretasi, dan batas kesimpulan.
-\end{enumerate}
-
-\section{Rujukan dan dokumentasi data}
+\section{Rujukan Data dan Dokumentasi}
 \begin{itemize}
-  \item Dokumentasi dataset scikit-learn: \url{https://scikit-learn.org/stable/datasets/toy_dataset.html}.
-  \item Sumber dataset Kaggle: \href{https://www.kaggle.com/datasets/vjchoudhary7/customer-segmentation-tutorial-in-python}{Kaggle: Mall Customer Segmentation}.
-  \item Dokumentasi NASA POWER Daily API: \url{https://power.larc.nasa.gov/docs/services/api/temporal/daily/}.
-  \item Contoh API Python NASA POWER: \href{https://power.larc.nasa.gov/docs/tutorials/service-data-request/api/}{Tutorial Python NASA POWER API}.
-  \item Data alternatif: \url{https://earthquake.usgs.gov/fdsnws/event/1/}, \url{https://data.worldbank.org/}, \url{https://www.bps.go.id/}, dan \url{https://data.go.id/}.
+  \item Scikit-learn, \textit{The Iris Dataset}: \href{https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_iris.html}{dokumentasi \kode{load_iris}}.
+  \item Iris CSV (contoh berkas unduh): \url{https://github.com/mwaskom/seaborn-data/blob/master/iris.csv}.
+  \item NASA POWER, \textit{Daily API}: \url{https://power.larc.nasa.gov/docs/services/api/temporal/daily/}.
+  \item Kaggle, \textit{Mall Customer Segmentation}: \href{https://www.kaggle.com/datasets/vjchoudhary7/customer-segmentation-tutorial-in-python}{halaman dataset}.
+  \item Portal lain untuk eksplorasi: \url{https://data.bps.go.id}, \url{https://data.worldbank.org}, dan \url{https://earthquake.usgs.gov}.
 \end{itemize}
 
 \chapter*{Daftar Pustaka Singkat}
