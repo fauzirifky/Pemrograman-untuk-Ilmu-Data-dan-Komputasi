@@ -2766,53 +2766,59 @@ print("Nilai J     :", J)
 Untuk data yang lebih besar, iterasi diulang sampai label/centroid stabil atau batas iterasi tercapai. Kode manual membantu memahami proses; pada latihan dataset nyata kita menggunakan \kode{sklearn.cluster.KMeans} agar fokus waktu laboratorium berada pada membaca, menyiapkan, memvisualisasikan, dan menafsirkan data. Fungsi buatan sendiri di atas tetap dapat digunakan untuk memeriksa contoh kecil.
 
 \section{Praktikum Laboratorium: Pengelompokan Data Iris}
-Dataset \textit{Iris} memuat ukuran kelopak dan mahkota bunga. Masing-masing observasi memiliki empat fitur numerik. Nama spesies tersedia, tetapi \textit{k-Means} bekerja \textbf{tanpa menggunakan label spesies} pada saat membentuk kelompok.
+Dataset \textit{Iris} berisi 150 observasi dengan empat ukuran bunga (dalam cm). Dalam praktikum ini dataset \textbf{dimuat langsung melalui scikit-learn}, bukan diunduh sebagai berkas CSV. Dataset kemudian diubah menjadi tabel Pandas. Kolom \kode{target} memuat kategori spesies untuk informasi, tetapi \textit{tidak digunakan sebagai fitur} dalam pengelompokan \textit{k-Means}, sebab pengelompokan berlangsung tanpa label.
 
-\subsection{Mengunduh dan membaca dataset}
-Unduh berkas \kode{iris.csv} melalui \href{https://raw.githubusercontent.com/mwaskom/seaborn-data/master/iris.csv}{tautan unduh data Iris} menggunakan peramban, lalu simpan di folder notebook praktikum. Setelah itu jalankan:
+\subsection{Memuat dataset dan memeriksa struktur data}
 \begin{lstlisting}
 import pandas as pd
+from sklearn.datasets import load_iris
 
-iris = pd.read_csv("iris.csv")
+# Memuat dataset Iris dari scikit-learn
+iris_data = load_iris()
+
+# Membuat DataFrame Pandas
+iris = pd.DataFrame(data=iris_data.data,
+                    columns=iris_data.feature_names)
+iris["target"] = iris_data.target
+
 print(iris.head())
 print("Ukuran data:", iris.shape)
+print("Nama kolom:", iris.columns.tolist())
 print("Nilai hilang:\n", iris.isna().sum())
-print("Kolom:", iris.columns.tolist())
 \end{lstlisting}
-Dataset Iris juga tersedia di Python melalui \kode{sklearn.datasets.load_iris}. Jika tidak tersedia internet di laboratorium, dosen dapat memberikan salinan CSV; setelah CSV tersimpan, kode praktikum selanjutnya tetap sama.
+Perhatikan nama kolom asli: \kode{sepal length (cm)}, \kode{sepal width (cm)}, \kode{petal length (cm)}, dan \kode{petal width (cm)}. Nama ini \textbf{tidak sama} dengan nama kolom CSV dari situs lain. Jika ingin menyimpan berkas untuk digunakan kembali, jalankan \kode{iris.to_csv("iris.csv", index=False)}.
 
-\subsection{Memilih fitur dan membentuk klaster}
-Gunakan dua fitur agar hasil mudah digambar: panjang dan lebar sepal. Hanya baris dengan nilai numerik yang lengkap pada kedua fitur tersebut yang dipakai. Pengamatan yang identik \emph{tidak otomatis dihapus}, karena kesamaan pengukuran belum berarti data salah.
+\subsection{Pengelompokan berdasarkan ukuran sepal}
+Gunakan panjang dan lebar sepal sebagai dua fitur numerik; kolom \kode{target} \textbf{tidak} dimasukkan ke matriks fitur. Periksa baris yang nilainya lengkap sebelum membuat klaster.
 \begin{lstlisting}
 from sklearn.cluster import KMeans
 
-fitur = ["sepal_length", "sepal_width"]
+fitur = ["sepal length (cm)", "sepal width (cm)"]
 kerja = iris.dropna(subset=fitur).copy()
 X = kerja[fitur].to_numpy()
 
 model = KMeans(n_clusters=3, random_state=7, n_init=10)
 kerja["cluster"] = model.fit_predict(X)
 
-print("Jumlah setiap cluster:\n",
+print("Jumlah anggota:\n",
       kerja["cluster"].value_counts().sort_index())
 print("Centroid:\n", model.cluster_centers_)
-print("Jumlah kuadrat jarak (inertia):", model.inertia_)
 kerja.to_csv("iris_hasil_cluster.csv", index=False)
 \end{lstlisting}
 
-\subsection{Menyajikan klaster dan centroid}
+\subsection{Visualisasi hasil pengelompokan}
 \begin{lstlisting}
 import matplotlib.pyplot as plt
 
 plt.figure(figsize=(7, 5))
-plt.scatter(kerja["sepal_length"], kerja["sepal_width"],
+plt.scatter(kerja[fitur[0]], kerja[fitur[1]],
             c=kerja["cluster"], cmap="viridis", alpha=0.7)
 plt.scatter(model.cluster_centers_[:, 0],
             model.cluster_centers_[:, 1],
             marker="X", c="red", s=140, label="Centroid")
-plt.xlabel("Panjang sepal (cm)")
-plt.ylabel("Lebar sepal (cm)")
-plt.title("Pengelompokan data Iris dengan k-Means")
+plt.xlabel(fitur[0])
+plt.ylabel(fitur[1])
+plt.title("Pengelompokan bunga Iris berdasarkan sepal")
 plt.legend()
 plt.tight_layout()
 plt.show()
@@ -2820,95 +2826,122 @@ plt.show()
 
 \begin{latihanbox}{Latihan Laboratorium: Iris}
 \begin{enumerate}
-  \item Ubah jumlah klaster menjadi $k=2$ dan $k=4$. Untuk setiap $k$, laporkan \textbf{jumlah anggota}, \textbf{koordinat centroid}, dan \textbf{nilai inertia} pada data dan fitur yang sama. Jelaskan mengapa inertia umumnya turun ketika $k$ bertambah.
-  \item Ulangi pengelompokan memakai pasangan fitur \kode{petal_length} dan \kode{petal_width}. Buat \textbf{scatter plot berwarna menurut cluster} dan tampilkan centroid; beri judul, label sumbu, dan satuan.
-  \item Bandingkan bentuk klaster dari fitur sepal dan petal. Sebutkan satu hal yang dapat dan satu hal yang tidak dapat disimpulkan dari grafik. Jangan menyamakan nomor klaster dengan nama spesies.
-  \item Simpan dataset hasil pengelompokan dan dua grafik yang dibuat sendiri.
+  \item Jalankan kembali \textit{k-Means} dengan $k=2$ dan $k=4$ menggunakan \textbf{fitur sepal yang sama}. Untuk setiap nilai $k$, sajikan tabel \textbf{jumlah anggota per klaster} dan koordinat centroid; buat \textbf{grafik sebar} beserta centroid.
+  \item Ubah fitur menjadi \kode{petal length (cm)} dan \kode{petal width (cm)}, kemudian lakukan pengelompokan untuk $k=3$. Sajikan jumlah anggota, centroid, dan grafik sebar hasil klaster.
+  \item Bandingkan sebaran klaster berdasarkan sepal dan petal. Jelaskan perbedaan yang terlihat serta keterbatasan interpretasinya. Nomor klaster bukan nama spesies.
+  \item Simpan hasil pengelompokan ke CSV dan sertakan \textbf{sedikitnya tiga grafik hasil eksperimen} dalam laporan.
 \end{enumerate}
 \end{latihanbox}
 
-\section{Praktikum Laboratorium: Data Meteorologi NASA POWER}
-\textit{NASA POWER} menyediakan data meteorologi dan radiasi surya dalam bentuk yang dapat diakses secara daring. Contoh ini menggunakan data \textbf{harian tahun 2025} untuk suatu titik koordinat di wilayah Bandar Lampung: suhu udara rata-rata sekitar 2 meter (\kode{T2M}, $^\circ$C) dan presipitasi terkoreksi (\kode{PRECTOTCORR}, mm/hari). Data NASA POWER merupakan data berbasis grid/produk data NASA, \textbf{bukan pengukuran langsung sebuah stasiun cuaca di lokasi tersebut}. API publik pada contoh ini tidak memerlukan akun atau token.
+\section{Praktikum Laboratorium: Data Kelembapan dan Presipitasi NASA POWER}
+\textit{NASA POWER} menyediakan data meteorologi dari produk data berbasis grid melalui API publik tanpa akun. Contoh praktikum menggunakan satu titik koordinat sekitar Bandar Lampung (lintang $-5.43$, bujur $105.26$) selama \textbf{1 Januari--30 Oktober 2026}. Dua parameter yang digunakan ialah \kode{RH2M} (kelembapan relatif pada ketinggian 2 meter, \%) dan \kode{PRECTOTCORR} (presipitasi terkoreksi, mm/hari). Data yang diperoleh bukan hasil pengukuran langsung dari sebuah stasiun di koordinat tersebut.
 
-\subsection{Mengakses data dan menyimpannya sebagai CSV}
-Jalankan kode berikut satu kali dengan sambungan internet. Respons API berbentuk JSON; nilai tiap parameter diubah menjadi tabel melalui Pandas.
+\subsection{Mengambil dan menyimpan data harian}
+Jalankan kode berikut dengan koneksi internet. Data JSON dari API diubah menjadi tabel Pandas, tanggal diubah menjadi \kode{datetime}, dan nilai hilang dibuang dari kedua fitur yang akan dianalisis.
 \begin{lstlisting}
 import requests
 import pandas as pd
 
 url = "https://power.larc.nasa.gov/api/temporal/daily/point"
 parameter = {
-    "parameters": "T2M,PRECTOTCORR",
+    "parameters": "RH2M,PRECTOTCORR",
     "community": "AG",
     "longitude": 105.26,
     "latitude": -5.43,
-    "start": "20250101",
-    "end": "20251231",
+    "start": "20260101",
+    "end": "20261030",
     "format": "JSON"
 }
 
-respons = requests.get(url, params=parameter, timeout=60)
+respons = requests.get(url, params=parameter, timeout=120)
 respons.raise_for_status()
 isi = respons.json()["properties"]["parameter"]
+
 cuaca = pd.DataFrame(isi)
 cuaca.index.name = "tanggal"
 cuaca = cuaca.reset_index()
 cuaca["tanggal"] = pd.to_datetime(cuaca["tanggal"],
                                    format="%Y%m%d")
 cuaca = cuaca.replace(-999, float("nan"))
-cuaca = cuaca.dropna(subset=["T2M", "PRECTOTCORR"])
-cuaca.to_csv("nasa_power_2025.csv", index=False)
-print(cuaca.head())
-\end{lstlisting}
+cuaca = cuaca.dropna(subset=["RH2M", "PRECTOTCORR"])
+cuaca = cuaca.sort_values("tanggal")
+cuaca.to_csv("nasa_power_2026.csv", index=False)
 
-Setelah berkas tersimpan, praktikum dapat dilanjutkan tanpa permintaan API berulang. Untuk membuka ulang, gunakan:
+print(cuaca.head())
+print("Banyak hari valid:", len(cuaca))
+\end{lstlisting}
+Berkas CSV dapat digunakan kembali tanpa mengambil data dari server:
 \begin{lstlisting}
-cuaca = pd.read_csv("nasa_power_2025.csv",
+cuaca = pd.read_csv("nasa_power_2026.csv",
                     parse_dates=["tanggal"])
 \end{lstlisting}
 
-\subsection{Menyajikan perubahan suhu harian}
-Plot pertama memperlihatkan \textbf{suhu udara harian terhadap waktu}. Perhatikan bahwa grafik deret waktu dipakai untuk memahami perubahan variabel, \emph{bukan} otomatis menunjukkan kelompok hasil \textit{k-Means}.
+\subsection{Grafik deret waktu kelembapan relatif dan presipitasi}
+Gunakan dua grafik terpisah karena satuan dan rentang nilainya berbeda. Sumbu mendatar adalah tanggal pengamatan, bukan nomor baris data.
 \begin{lstlisting}
 import matplotlib.pyplot as plt
 
 plt.figure(figsize=(9, 4))
-plt.plot(cuaca["tanggal"], cuaca["T2M"],
-         color="navy", linewidth=1)
+plt.plot(cuaca["tanggal"], cuaca["RH2M"])
 plt.xlabel("Tanggal")
-plt.ylabel("Suhu rata-rata (derajat C)")
-plt.title("Suhu harian dari NASA POWER, tahun 2025")
+plt.ylabel("Kelembapan relatif (%)")
+plt.title("RH2M harian, 1 Jan--30 Okt 2026")
+plt.tight_layout()
+plt.show()
+
+plt.figure(figsize=(9, 4))
+plt.plot(cuaca["tanggal"], cuaca["PRECTOTCORR"])
+plt.xlabel("Tanggal")
+plt.ylabel("Presipitasi terkoreksi (mm/hari)")
+plt.title("PRECTOTCORR harian, 1 Jan--30 Okt 2026")
 plt.tight_layout()
 plt.show()
 \end{lstlisting}
 
-\subsection{Pengelompokan hari berdasarkan dua parameter}
-Sebagai pengembangan singkat, hari dapat dikelompokkan berdasarkan suhu dan curah hujan. Karena satuan dan rentang berbeda, lakukan penskalaan sebelum \textit{k-Means}. Grafik klaster tetap memakai satuan asli supaya dapat diinterpretasikan.
+\subsection{Pengelompokan hari dan visualisasi klaster}
+Setiap hari direpresentasikan oleh dua fitur $x_i=(\mathrm{RH2M}_i,\mathrm{PRECTOTCORR}_i)$. Karena kedua variabel memiliki satuan berbeda, normalisasikan fitur sebelum menjalankan \textit{k-Means}. Grafik hasil tetap menggunakan \textbf{satuan asli} agar mudah ditafsirkan.
 \begin{lstlisting}
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
 
-fitur = ["T2M", "PRECTOTCORR"]
-X = StandardScaler().fit_transform(cuaca[fitur])
+fitur = ["RH2M", "PRECTOTCORR"]
+skaler = StandardScaler()
+X = skaler.fit_transform(cuaca[fitur])
+
 model = KMeans(n_clusters=3, random_state=7, n_init=10)
 cuaca["cluster"] = model.fit_predict(X)
+cuaca.to_csv("nasa_hasil_cluster_2026.csv", index=False)
+
+print("Jumlah hari per klaster:\n",
+      cuaca["cluster"].value_counts().sort_index())
+print("Rata-rata parameter per klaster:\n",
+      cuaca.groupby("cluster")[fitur].mean())
+\end{lstlisting}
+
+\begin{lstlisting}
+centroid_asli = skaler.inverse_transform(
+    model.cluster_centers_)
 
 plt.figure(figsize=(7, 5))
-plt.scatter(cuaca["T2M"], cuaca["PRECTOTCORR"],
+plt.scatter(cuaca["RH2M"], cuaca["PRECTOTCORR"],
             c=cuaca["cluster"], cmap="viridis", alpha=0.7)
-plt.xlabel("Suhu (derajat C)")
-plt.ylabel("Presipitasi (mm/hari)")
-plt.title("Kelompok hari berdasarkan suhu dan hujan")
+plt.scatter(centroid_asli[:, 0], centroid_asli[:, 1],
+            c="red", marker="X", s=140, label="Centroid")
+plt.xlabel("Kelembapan relatif (%)")
+plt.ylabel("Presipitasi terkoreksi (mm/hari)")
+plt.title("Klaster hari menurut RH2M dan PRECTOTCORR")
+plt.legend()
 plt.tight_layout()
 plt.show()
 \end{lstlisting}
 
 \begin{latihanbox}{Latihan Laboratorium: NASA POWER}
 \begin{enumerate}
-  \item Buat \textbf{diagram batang total curah hujan setiap bulan} dari data harian. Perhatikan bahwa untuk presipitasi, agregasi yang diminta adalah \textit{jumlah}, bukan rata-rata.
-  \item Buat \textbf{grafik garis rata-rata suhu setiap bulan}. Gunakan satuan $^\circ$C dan urutkan Januari sampai Desember.
-  \item Buat grafik \textbf{jumlah hari pada setiap klaster} dan tabel rata-rata suhu serta curah hujan per klaster. Berikan deskripsi yang didukung angka, misalnya kelompok hari yang relatif lebih basah atau lebih hangat.
-  \item Jelaskan mengapa data yang berasal dari satu titik NASA POWER tidak dapat langsung dipakai untuk menyimpulkan keadaan semua wilayah Provinsi Lampung.
+  \item Buat \textbf{grafik rata-rata kelembapan relatif per bulan} selama Januari--Oktober 2026. Gunakan \textit{mean}, bukan \textit{sum}, dengan satuan persen.
+  \item Buat \textbf{diagram batang akumulasi presipitasi per bulan} selama Januari--Oktober 2026. Gunakan penjumlahan nilai harian, dengan satuan mm/bulan, dan periksa apakah ada hari dengan data hilang.
+  \item Buat \textbf{grafik jumlah hari pada setiap klaster}. Sajikan tabel rata-rata \kode{RH2M} dan \kode{PRECTOTCORR} per klaster; uraikan karakter klaster berdasarkan angka, bukan hanya warnanya.
+  \item Buat \textbf{grafik waktu yang memperlihatkan keanggotaan klaster tiap hari}, misalnya \textit{scatter plot} dengan tanggal pada sumbu mendatar dan nomor klaster pada sumbu tegak. Jelaskan kapan pola kelompok tertentu lebih sering muncul.
+  \item Jelaskan keterbatasan menggunakan data NASA POWER dari satu titik koordinat untuk menyimpulkan kondisi di seluruh Provinsi Lampung.
 \end{enumerate}
 \end{latihanbox}
 
@@ -2949,7 +2982,6 @@ Setiap peserta menyimpan \textbf{notebook/kode, CSV data yang digunakan, grafik,
 \section{Rujukan Data dan Dokumentasi}
 \begin{itemize}
   \item Scikit-learn, \textit{The Iris Dataset}: \href{https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_iris.html}{dokumentasi \kode{load_iris}}.
-  \item Iris CSV (contoh berkas unduh): \url{https://github.com/mwaskom/seaborn-data/blob/master/iris.csv}.
   \item NASA POWER, \textit{Daily API}: \url{https://power.larc.nasa.gov/docs/services/api/temporal/daily/}.
   \item Kaggle, \textit{Mall Customer Segmentation}: \href{https://www.kaggle.com/datasets/vjchoudhary7/customer-segmentation-tutorial-in-python}{halaman dataset}.
   \item Portal lain untuk eksplorasi: \url{https://data.bps.go.id}, \url{https://data.worldbank.org}, dan \url{https://earthquake.usgs.gov}.
